@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biometrik ERI Tizimi — Prezentatsiya</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- Header -->
+  <header>
+    <div class="brand-section">
+      <div class="brand-logo">ERI</div>
+      <div class="brand-info">
+        <h1>Biometrik ERI Tizimi v3.0</h1>
+        <p>Biometrik parametrlar asosida elektron raqamli imzo qoʻyish dasturi</p>
+      </div>
+    </div>
+    <div class="system-badges">
+      <div class="badge">
+        <span class="label">Qurilma:</span>
+        <span class="val" id="badge-device">Yuklanmoqda...</span>
+      </div>
+      <div class="badge">
+        <span class="label">Tizim:</span>
+        <span class="status-dot"></span>
+        <span class="val">AKTIV</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('terminal-tab')">
+      <i data-lucide="shield-check" style="vertical-align: middle; margin-right: 4px;"></i> Terminal
+    </button>
+    <button class="tab-btn" onclick="switchTab('verify-tab')">
+      <i data-lucide="file-check" style="vertical-align: middle; margin-right: 4px;"></i> ERI Tasdiqlash
+    </button>
+    <button class="tab-btn" onclick="switchTab('users-tab')">
+      <i data-lucide="users" style="vertical-align: middle; margin-right: 4px;"></i> Foydalanuvchilar
+    </button>
+  </nav>
+
+  <!-- Main Body -->
+  <main>
+    <!-- TAB 1: BIOMETRIC SIGN TERMINAL -->
+    <div id="terminal-tab" class="tab-content active">
+      <div class="grid-2col">
+        <!-- Left: Webcam & Liveness -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2><i data-lucide="aperture"></i> Biometrik Skaner & Liveness</h2>
+            <span class="badge" id="liveness-status">Kutilmoqda</span>
+          </div>
+          
+          <div class="camera-panel">
+            <div class="viewport-container" id="camera-viewport">
+              <video id="webcam-feed" autoplay playsinline muted></video>
+              <canvas id="overlay-canvas"></canvas>
+              
+              <!-- Real-time HUD on Camera Viewport -->
+              <div class="camera-hud">
+                <div class="hud-top-bar">
+                  <div class="scan-indicator" id="hud-scan-mode">
+                    <span class="scan-pulse-light"></span>
+                    <span id="hud-scan-label">YUZ QIDIRILMOQDA</span>
+                  </div>
+                  <div class="countdown-badge" id="hud-countdown" style="display: none;">
+                    Vaqt: <span id="hud-seconds">20.0</span>s
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Bottom HUD Challenge Instructions -->
+              <div class="hud-bottom-bar" id="hud-challenge-bar" style="display: none;">
+                <div class="challenge-box">
+                  <div class="challenge-title">FAOL LIVENESS TOPSHIRIG'I</div>
+                  <div class="challenge-text" id="hud-challenge-text">Ko'zingizni YOPING va oching</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Liveness Progress Row -->
+            <div class="liveness-progress-row">
+              <div class="liveness-bar-wrap">
+                <div class="liveness-bar-fill" id="liveness-progress-bar"></div>
+              </div>
+              <div class="liveness-steps">
+                <div class="liveness-step-item" id="step-blink">
+                  <span class="circle-check-mini">1</span> Ko'z yumish
+                </div>
+                <div class="liveness-step-item" id="step-left">
+                  <span class="circle-check-mini">2</span> Chapga qarash
+                </div>
+                <div class="liveness-step-item" id="step-right">
+                  <span class="circle-check-mini">3</span> O'ngga qarash
+                </div>
+              </div>
+            </div>
+            
+            <div style="margin-top: 1rem; width: 100%; display: flex; gap: 0.5rem;">
+              <button class="btn-secondary" style="flex: 1;" onclick="resetLiveness()">
+                <i data-lucide="refresh-cw"></i> Qayta Boshlash
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Document & Signature details -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2><i data-lucide="file-signature"></i> ERI Imzolash Markazi</h2>
+          </div>
+
+          <!-- Document Upload Box -->
+          <div class="file-dropzone" id="doc-dropzone" onclick="document.getElementById('doc-file-input').click()">
+            <input type="file" id="doc-file-input" style="display: none;" onchange="handleDocUpload(this)">
+            <i data-lucide="upload-cloud" class="dropzone-icon"></i>
+            <div class="dropzone-text">
+              <h3>Hujjatni bu yerga tashlang</h3>
+              <p>yoki faylni kompyuterdan tanlash uchun bosing (.txt, .pdf, .docx, .png)</p>
+            </div>
+          </div>
+
+          <!-- Uploaded File Metadata -->
+          <div class="uploaded-file-details" id="file-details" style="display: none;">
+            <div class="file-meta-row">
+              <span class="label">Fayl nomi:</span>
+              <span class="val" id="meta-filename">-</span>
+            </div>
+            <div class="file-meta-row">
+              <span class="label">Hajmi:</span>
+              <span class="val" id="meta-filesize">-</span>
+            </div>
+            <div class="file-hash-block">
+              <p>Hujjatning SHA-256 xesh qiymati:</p>
+              <div class="hash-value" id="meta-filehash">-</div>
+            </div>
+          </div>
+
+          <!-- Authentication Matching Stats -->
+          <div class="auth-match-details" id="auth-details">
+            <div class="auth-match-row">
+              <span class="label">Identifikatsiya:</span>
+              <span class="val" id="auth-identity">Yuz kutilmoqda...</span>
+            </div>
+            <div class="auth-match-row">
+              <span class="label">O'xshashlik foizi:</span>
+              <div class="percentage-gauge">
+                <span class="percentage-pill" id="auth-sim-pct">-</span>
+              </div>
+            </div>
+            <div class="auth-match-row">
+              <span class="label">Liveness hayotiylik:</span>
+              <div class="percentage-gauge">
+                <span class="percentage-pill" id="auth-live-pct">-</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sign Button -->
+          <button class="btn-primary" id="btn-sign-eri" disabled onclick="executeSignDocument()">
+            <i data-lucide="signature"></i> Biometrik ERI Imzolash
+          </button>
+        </div>
+      </div>
+
+      <!-- Generated ERI Certificate Display Panel (Visible after signing) -->
+      <div class="panel" id="certificate-result" style="display: none;">
+        <div class="panel-header">
+          <h2><i data-lucide="award"></i> Yaratilgan Elektron Raqamli Imzo (Sertifikat)</h2>
+          <button class="btn-secondary" onclick="downloadEriJson()"><i data-lucide="download"></i> ERI faylni (.json) yuklab olish</button>
+        </div>
+        <div class="certificate-container">
+          <div class="visual-cert-card" id="visual-cert">
+            <div class="cert-success-shield">
+              <i data-lucide="shield-check"></i>
+            </div>
+            <div class="cert-title">Eri Imzo Sertifikati</div>
+            <div class="cert-subtitle">Elektron Hujjat Rasman Imzolandi</div>
+            
+            <div class="cert-grid">
+              <div class="cert-meta-item">
+                <span class="label">Imzolagan Shaxs</span>
+                <span class="val cyan" id="cert-signer-name">-</span>
+              </div>
+              <div class="cert-meta-item">
+                <span class="label">Imzolangan Vaqt</span>
+                <span class="val" id="cert-timestamp">-</span>
+              </div>
+              <div class="cert-meta-item">
+                <span class="label">Biometrik O'xshashlik</span>
+                <span class="val green" id="cert-sim-pct">-</span>
+              </div>
+              <div class="cert-meta-item">
+                <span class="label">Liveness (Hayotiylik)</span>
+                <span class="val green" id="cert-live-pct">-</span>
+              </div>
+              <div class="cert-meta-item" style="grid-column: span 2;">
+                <span class="label">Hujjat SHA-256 Xeshi</span>
+                <span class="val mono" id="cert-doc-hash">-</span>
+              </div>
+              <div class="cert-meta-item" style="grid-column: span 2;">
+                <span class="label">Kriptografik Algoritm</span>
+                <span class="val" id="cert-algorithm">RSA-PSS (2048-bit) + SHA-256</span>
+              </div>
+            </div>
+            
+            <div class="cert-footer-legal">
+              Qonuniy Asos: Oʻzbekiston Respublikasining 2022-yildagi OʻRQ-793-sonli “Elektron raqamli imzo toʻgʻrisida”gi Qonuni.
+            </div>
+          </div>
+          
+          <div class="cert-json-wrapper">
+            <h3 style="margin-bottom: 0.5rem; font-size: 0.9rem; text-transform: uppercase; color: var(--text-muted);">
+              Sertifikatning Kriptografik JSON Ma'lumotlari:
+            </h3>
+            <pre><code id="cert-json-block">-</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: VERIFY ERI PANEL -->
+    <div id="verify-tab" class="tab-content">
+      <div class="grid-2col" style="grid-template-columns: 1fr 1fr;">
+        <!-- Left: Upload files to verify -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2><i data-lucide="file-search"></i> Tasdiqlash uchun fayllarni yuklang</h2>
+          </div>
+          
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display:block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.5rem; color: var(--text-muted);">1. Asl Hujjat Fayli:</label>
+            <div class="file-dropzone" id="verify-doc-dropzone" onclick="document.getElementById('verify-doc-input').click()">
+              <input type="file" id="verify-doc-input" style="display: none;" onchange="handleVerifyDoc(this)">
+              <i data-lucide="file-text" class="dropzone-icon"></i>
+              <div class="dropzone-text">
+                <h3 id="verify-doc-label">Asl faylni tanlang</h3>
+                <p>imzolangan asl fayl (.txt, .pdf, h.k.)</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.5rem; color: var(--text-muted);">2. ERI Kalit Sertifikati (.eri.json):</label>
+            <div class="file-dropzone" id="verify-sig-dropzone" onclick="document.getElementById('verify-sig-input').click()">
+              <input type="file" id="verify-sig-input" accept=".json" style="display: none;" onchange="handleVerifySig(this)">
+              <i data-lucide="key" class="dropzone-icon"></i>
+              <div class="dropzone-text">
+                <h3 id="verify-sig-label">.eri.json sertifikat faylini tanlang</h3>
+                <p>tizim tomonidan berilgan imzo kaliti (.json)</p>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-primary" id="btn-verify-eri" style="margin-top: 1.5rem;" disabled onclick="executeVerifySignature()">
+            <i data-lucide="shield-alert"></i> Imzo Haqiqiyligini Tekshirish
+          </button>
+        </div>
+
+        <!-- Right: Verification Audit Result -->
+        <div class="panel" id="verification-result-panel" style="opacity: 0.5;">
+          <div class="panel-header">
+            <h2><i data-lucide="activity"></i> Audit Tekshiruvi Natijasi</h2>
+          </div>
+          
+          <!-- State: No verification run yet -->
+          <div id="verify-pre-state" style="text-align: center; padding: 3rem 0;">
+            <i data-lucide="file-search-2" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+            <h3>Audit tekshiruvi kutilmoqda</h3>
+            <p style="color: var(--text-muted); font-size: 0.82rem; max-width: 300px; margin: 0 auto; margin-top: 0.5rem;">
+              Tekshiruvni boshlash uchun asl hujjat va uning biometrik raqamli imzo sertifikatini yuklang.
+            </p>
+          </div>
+
+          <!-- State: Verification Run Result -->
+          <div id="verify-result-state" style="display: none;">
+            <div class="visual-cert-card" id="verify-result-card">
+              <div class="cert-success-shield" id="verify-result-shield">
+                <i data-lucide="shield-check"></i>
+              </div>
+              <div class="cert-title" id="verify-result-title">Imzo Haqiqiy</div>
+              <div class="cert-subtitle" id="verify-result-subtitle">Hujjat butunligi tasdiqlandi</div>
+              
+              <div class="cert-grid" style="margin-bottom: 0;">
+                <div class="cert-meta-item">
+                  <span class="label">Imzo egasi</span>
+                  <span class="val cyan" id="verify-signer-name">-</span>
+                </div>
+                <div class="cert-meta-item">
+                  <span class="label">Biometrik o'xshashlik</span>
+                  <span class="val" id="verify-sim-pct">-</span>
+                </div>
+                <div class="cert-meta-item" style="grid-column: span 2;">
+                  <span class="label">Sertifikat holati</span>
+                  <span class="val green" id="verify-cert-status" style="font-weight: 700;">HAQIQIY & XAVFSIZ</span>
+                </div>
+                <div class="cert-meta-item" style="grid-column: span 2;">
+                  <span class="label">SHA-256 xesh tekshiruvi</span>
+                  <span class="val mono" id="verify-hash-match" style="font-size: 0.72rem; color: var(--accent-green);">Xesh mosligi 100% OK</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: USERS LIST AND REGISTRATION -->
+    <div id="users-tab" class="tab-content">
+      <div class="grid-2col">
+        <!-- Left: Registered Users Grid -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2><i data-lucide="users-2"></i> Tizimdagi Faol Yuzlar Bazasi</h2>
+            <span class="badge" id="database-count">0 ta a'zo</span>
+          </div>
+          <div class="users-gallery" id="db-gallery-container">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Right: Register New User -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2><i data-lucide="user-plus"></i> Yangi Foydalanuvchi Qo'shish</h2>
+          </div>
+
+          <div class="reg-container">
+            <div>
+              <div class="form-group">
+                <label for="reg-name">Foydalanuvchi Ismi (Inglizcha harflarda):</label>
+                <input type="text" id="reg-name" class="form-input" placeholder="Masalan: Sunnat" oninput="validateRegName(this)">
+              </div>
+              
+              <div style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                <button class="btn-primary" id="btn-reg-capture" onclick="captureRegistrationSnapshot()">
+                  <i data-lucide="camera"></i> Kameradan Rasmga Olish
+                </button>
+                
+                <p style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">yoki rasmni diskdan yuklang:</p>
+                
+                <input type="file" id="reg-file-input" accept="image/*" style="display:none;" onchange="handleRegImageUpload(this)">
+                <button class="btn-secondary" onclick="document.getElementById('reg-file-input').click()">
+                  <i data-lucide="image"></i> Rasmni Fayldan Yuklash
+                </button>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
+              <label style="display: block; font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem; text-align: center; width: 100%;">
+                Yuz Tasviri Preview:
+              </label>
+              <div class="reg-preview-box" id="reg-preview-container">
+                <div class="reg-preview-placeholder" id="reg-preview-placeholder">
+                  <i data-lucide="user"></i>
+                  <p style="font-size: 0.75rem;">Tasvir tanlanmagan</p>
+                </div>
+                <video id="reg-webcam-feed" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none;"></video>
+                <img id="reg-preview-img" style="display: none;">
+              </div>
+            </div>
+          </div>
+          
+          <button class="btn-primary" id="btn-save-user" style="margin-top: 1.5rem; background: linear-gradient(135deg, var(--accent-green) 0%, #15b507 100%); box-shadow: var(--glow-shadow-green);" disabled onclick="saveNewUserToDb()">
+            <i data-lucide="user-check"></i> Bazaga Qo'shish & Kalit Yaratish
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <p>Magistrlik Dissertatsiyasi Prezentatsiyasi — O'zbekiston Milliy Universiteti (O'zMU) 2026</p>
+    <p style="font-size: 0.72rem; margin-top: 0.35rem; color: rgba(255,255,255,0.15)">
+      Dastur MTCNN (Detection), MediaPipe FaceMesh (Liveness Checking), FaceNet (Recognition) va RSA-PSS 2048-bit (Cryptographic Signing) asosida ishlaydi.
+    </p>
+  </footer>
+</div>
+
+<!-- Toast Container for Notifications -->
+<div class="toast-container" id="toast-wrap"></div>
+
+<script>
+  // Global State variables
+  let videoStream = null;
+  let frameInterval = null;
+  let currentTab = 'terminal-tab';
+  let deviceType = 'CPU';
+  
+  // Webcam & Canvas DOM
+  const video = document.getElementById('webcam-feed');
+  const canvas = document.getElementById('overlay-canvas');
+  const ctx = canvas.getContext('2d');
+  
+  // State elements
+  const viewportContainer = document.getElementById('camera-viewport');
+  const hudScanMode = document.getElementById('hud-scan-mode');
+  const hudScanLabel = document.getElementById('hud-scan-label');
+  const hudCountdown = document.getElementById('hud-countdown');
+  const hudSeconds = document.getElementById('hud-seconds');
+  const hudChallengeBar = document.getElementById('hud-challenge-bar');
+  const hudChallengeText = document.getElementById('hud-challenge-text');
+  
+  // Document signing states
+  let currentFile = null;
+  let currentFileHash = null;
+  let matchedSigner = "Noma'lum";
+  let biometricSimilarity = 0.0;
+  let livenessScore = 0.0;
+  let generatedCertData = null;
+  
+  // Verification states
+  let verifyDocFile = null;
+  let verifyDocHash = null;
+  let verifySigFile = null;
+  let verifySigData = null;
+  
+  // Registration states
+  let regImageBase64 = null;
+
+  let isCapturingSnapshot = false; // Yangi a'zo suratga olingan yoki yo'qligi statusi
+
+  // Initialize page and icons
+  window.addEventListener('DOMContentLoaded', () => {
+    lucide.createIcons();
+    fetchSystemInfo();
+    fetchUsersDatabase();
+    startWebcam();
+  });
+
+  // Switch tabs
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    
+    document.getElementById(tabId).classList.add('active');
+    
+    // Find matching button
+    const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+    if (btn) btn.classList.add('active');
+    
+    currentTab = tabId;
+
+    if (tabId === 'users-tab') {
+      initRegistrationWebcam();
+    }
+  }
+
+  function initRegistrationWebcam() {
+    const regVideo = document.getElementById('reg-webcam-feed');
+    const placeholder = document.getElementById('reg-preview-placeholder');
+    const previewImg = document.getElementById('reg-preview-img');
+    
+    if (regVideo && videoStream && !isCapturingSnapshot) {
+      regVideo.srcObject = videoStream;
+      regVideo.style.display = 'block';
+      placeholder.style.display = 'none';
+      previewImg.style.display = 'none';
+    }
+  }
+
+  // Toast notification system
+  function showToast(message, type = 'info') {
+    const wrap = document.getElementById('toast-wrap');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    let icon = 'info';
+    if (type === 'success') icon = 'check-circle-2';
+    if (type === 'error') icon = 'alert-triangle';
+    
+    toast.innerHTML = `<i data-lucide="${icon}"></i> <span>${message}</span>`;
+    wrap.appendChild(toast);
+    lucide.createIcons();
+    
+    setTimeout(() => {
+      toast.style.animation = 'slideIn 0.3s ease reverse forwards';
+      setTimeout(() => toast.remove(), 300);
+    }, 4000);
+  }
+
+  // Fetch stats from backend
+  async function fetchSystemInfo() {
+    try {
+      const res = await fetch('/api/system-info');
+      const data = await res.json();
+      deviceType = data.device;
+      document.getElementById('badge-device').innerText = data.device.toUpperCase();
+    } catch (e) {
+      console.error(e);
+      document.getElementById('badge-device').innerText = "CPU (Lokal)";
+    }
+  }
+
+  // Fetch and display database users
+  async function fetchUsersDatabase() {
+    try {
+      const res = await fetch('/api/users');
+      const users = await res.json();
+      
+      document.getElementById('database-count').innerText = `${users.length} ta a'zo`;
+      const container = document.getElementById('db-gallery-container');
+      container.innerHTML = '';
+      
+      users.forEach(user => {
+        const item = document.createElement('div');
+        item.className = 'user-item';
+        item.style.position = 'relative';
+        item.innerHTML = `
+          <button class="delete-user-btn" title="O'chirish" onclick="deleteUserConfirm('${user.name}')" style="
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            background: rgba(255, 56, 56, 0.15);
+            border: 1px solid rgba(255, 56, 56, 0.3);
+            color: #ff3838;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 10;
+          " onmouseover="this.style.background='#ff3838'; this.style.color='#000';" onmouseout="this.style.background='rgba(255, 56, 56, 0.15)'; this.style.color='#ff3838';">
+            <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+          </button>
+          <div class="user-avatar-wrap" style="margin-top: 8px;">
+            ${user.has_image ? `<img src="/static/media_faces/${user.name}.jpg?t=${Date.now()}" alt="${user.name}">` : `<i data-lucide="user" class="user-avatar-placeholder"></i>`}
+          </div>
+          <div class="user-name">${user.name}</div>
+          <div class="user-status">Faol Kalit</div>
+        `;
+        container.appendChild(item);
+      });
+      lucide.createIcons();
+    } catch (e) {
+      console.error(e);
+      showToast("Foydalanuvchilar bazasini yuklab bo'lmadi", 'error');
+    }
+  }
+
+  // Start webcam feed
+  async function startWebcam() {
+    if (videoStream) return;
+    
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: 'user' },
+        audio: false
+      });
+      
+      video.srcObject = videoStream;
+
+      // Yangi foydalanuvchi qo'shish bo'limidagi kameraga ham bog'lash
+      try {
+        const regVideo = document.getElementById('reg-webcam-feed');
+        if (regVideo) regVideo.srcObject = videoStream;
+      } catch (err) { console.error(err); }
+
+      video.onloadedmetadata = () => {
+        // Match canvas dimensions to video
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        
+        // Start capturing frames
+        startFrameProcessing();
+      };
+    } catch (e) {
+      console.error(e);
+      showToast("Web-kamera ochilmadi! Ruxsat berilganligini tekshiring.", 'error');
+    }
+  }
+
+  // Stop webcam feed
+  function stopWebcam() {
+    if (frameInterval) {
+      clearInterval(frameInterval);
+      frameInterval = null;
+    }
+    if (videoStream) {
+      videoStream.getTracks().forEach(track => track.stop());
+      videoStream = null;
+    }
+  }
+
+  // Real-time processing loop sending frames to backend
+  function startFrameProcessing() {
+    if (frameInterval) clearInterval(frameInterval);
+    
+    // Capture at 5 frames per second for smooth web performance and low CPU/network impact
+    frameInterval = setInterval(async () => {
+      if (!videoStream || currentTab !== 'terminal-tab') return;
+      
+      // Draw video frame to hidden canvas to get base64
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = 320; // smaller size for faster transfer & real-time response
+      tempCanvas.height = 240;
+      const tempCtx = tempCanvas.getContext('2d');
+      // Mirror image horizontally to align with user webcam perspective
+      tempCtx.translate(tempCanvas.width, 0);
+      tempCtx.scale(-1, 1);
+      tempCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+      
+      const base64Img = tempCanvas.toDataURL('image/jpeg', 0.7);
+      
+      try {
+        const res = await fetch('/api/process-frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: base64Img })
+        });
+        const data = await res.json();
+        
+        // Update client screen with processed frame results
+        updateHUDAndCanvas(data);
+      } catch (e) {
+        console.error("Frame processing error:", e);
+      }
+    }, 200);
+  }
+
+  // Draw real-time bounding box and update challenge info
+  function updateHUDAndCanvas(data) {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Check if liveness has timed out or failed
+    if (data.status === 'failed') {
+      viewportContainer.className = 'viewport-container active-failed';
+      hudScanMode.className = 'scan-indicator';
+      hudScanLabel.innerText = "VAQT TUGADI";
+      document.getElementById('liveness-status').innerText = "Muvaffaqiyatsiz";
+      document.getElementById('liveness-status').className = "badge";
+      document.getElementById('liveness-status').style.borderColor = "var(--accent-red)";
+      document.getElementById('liveness-status').style.color = "var(--accent-red)";
+      
+      hudCountdown.style.display = 'none';
+      hudChallengeBar.style.display = 'none';
+      
+      matchedSigner = "Noma'lum";
+      biometricSimilarity = 0.0;
+      livenessScore = 0.0;
+      updateAuthDetails();
+      return;
+    }
+    
+    // Check if face detected
+    if (!data.face_detected) {
+      viewportContainer.className = 'viewport-container';
+      hudScanMode.className = 'scan-indicator';
+      hudScanLabel.innerText = "YUZ QIDIRILMOQDA";
+      hudCountdown.style.display = 'none';
+      hudChallengeBar.style.display = 'none';
+      
+      matchedSigner = "Noma'lum";
+      biometricSimilarity = 0.0;
+      livenessScore = data.liveness_pct;
+      updateAuthDetails();
+      return;
+    }
+    
+    // Face detected! Draw bounding box on mirrored canvas
+    const box = data.box; // [x1, y1, x2, y2] relative to frame scale (320x240)
+    // Scale coords to local canvas resolution
+    const scaleX = canvas.width / 320;
+    const scaleY = canvas.height / 240;
+    
+    const bx1 = box[0] * scaleX;
+    const by1 = box[1] * scaleY;
+    const bw = (box[2] - box[0]) * scaleX;
+    const bh = (box[3] - box[1]) * scaleY;
+    
+    // Determine status color based on face match state
+    let boxColor = '#00f0ff'; // Cyan
+    if (data.liveness_done) {
+      boxColor = data.matched_name !== 'Noma\'lum' ? '#39ff14' : '#ff3838'; // Green if match, Red if unknown
+    }
+    
+    // Draw sci-fi style square corners
+    ctx.strokeStyle = boxColor;
+    ctx.lineWidth = 3;
+    
+    // Draw corner notches
+    const len = Math.min(bw, bh) * 0.25;
+    
+    // Top-left
+    ctx.beginPath();
+    ctx.moveTo(bx1 + len, by1); ctx.lineTo(bx1, by1); ctx.lineTo(bx1, by1 + len);
+    ctx.stroke();
+    // Top-right
+    ctx.beginPath();
+    ctx.moveTo(bx1 + bw - len, by1); ctx.lineTo(bx1 + bw, by1); ctx.lineTo(bx1 + bw, by1 + len);
+    ctx.stroke();
+    // Bottom-left
+    ctx.beginPath();
+    ctx.moveTo(bx1, by1 + bh - len); ctx.lineTo(bx1, by1 + bh); ctx.lineTo(bx1 + len, by1 + bh);
+    ctx.stroke();
+    // Bottom-right
+    ctx.beginPath();
+    ctx.moveTo(bx1 + bw - len, by1 + bh); ctx.lineTo(bx1 + bw, by1 + bh); ctx.lineTo(bx1 + bw, by1 + bh - len);
+    ctx.stroke();
+    
+    // Draw subtle inner glow
+    ctx.fillStyle = 'rgba(' + (boxColor === '#ff3838' ? '255, 56, 56' : boxColor === '#39ff14' ? '57, 255, 20' : '0, 240, 255') + ', 0.05)';
+    ctx.fillRect(bx1, by1, bw, bh);
+
+    // Update variables
+    matchedSigner = data.matched_name;
+    biometricSimilarity = data.similarity_pct;
+    livenessScore = data.liveness_pct;
+
+    // Handle Challenge states
+    if (!data.liveness_done) {
+      viewportContainer.className = 'viewport-container active-scanning';
+      hudScanMode.className = 'scan-indicator';
+      hudScanLabel.innerText = "BIOMETRIK LIVENESS";
+      
+      // Update timer & countdown
+      hudCountdown.style.display = 'block';
+      document.getElementById('hud-seconds').innerText = data.remaining_time.toFixed(1);
+      
+      // Update Challenge hud
+      hudChallengeBar.style.display = 'block';
+      document.getElementById('hud-challenge-text').innerText = data.current_challenge.text;
+      
+      document.getElementById('liveness-status').innerText = "Skanerlanmoqda";
+      document.getElementById('liveness-status').className = "badge";
+      document.getElementById('liveness-status').style.borderColor = "var(--accent-yellow)";
+      document.getElementById('liveness-status').style.color = "var(--accent-yellow)";
+    } else {
+      // Liveness completed!
+      hudCountdown.style.display = 'none';
+      hudChallengeBar.style.display = 'none';
+      
+      if (data.matched_name !== "Noma'lum") {
+        viewportContainer.className = 'viewport-container active-success';
+        hudScanMode.className = 'scan-indicator';
+        hudScanLabel.innerText = `BIOMETRIYA: ${data.matched_name.toUpperCase()}`;
+        document.getElementById('liveness-status').innerText = "Tasdiqlandi";
+        document.getElementById('liveness-status').className = "badge";
+        document.getElementById('liveness-status').style.borderColor = "var(--accent-green)";
+        document.getElementById('liveness-status').style.color = "var(--accent-green)";
+      } else {
+        viewportContainer.className = 'viewport-container active-failed';
+        hudScanMode.className = 'scan-indicator';
+        hudScanLabel.innerText = "YUZ TANILMADI";
+        document.getElementById('liveness-status').innerText = "Noma'lum Shaxs";
+        document.getElementById('liveness-status').className = "badge";
+        document.getElementById('liveness-status').style.borderColor = "var(--accent-red)";
+        document.getElementById('liveness-status').style.color = "var(--accent-red)";
+      }
+    }
+    
+    // Update active tasks step markers
+    updateLivenessStepMarkers(data.challenges_completed);
+    
+    // Update document signing variables & eligibility
+    updateAuthDetails();
+  }
+
+  // Update visual checks on bottom progress steps
+  function updateLivenessStepMarkers(completedTasks) {
+    const progressFill = document.getElementById('liveness-progress-bar');
+    const total = 3;
+    const completedCount = completedTasks.length;
+    
+    progressFill.style.width = `${(completedCount / total) * 100}%`;
+    
+    const steps = {
+      'blink': document.getElementById('step-blink'),
+      'left': document.getElementById('step-left'),
+      'right': document.getElementById('step-right')
+    };
+    
+    // Reset all
+    Object.keys(steps).forEach(k => {
+      steps[k].className = 'liveness-step-item';
+    });
+    
+    // Apply states
+    completedTasks.forEach(taskName => {
+      if (steps[taskName]) {
+        steps[taskName].classList.add('success');
+      }
+    });
+  }
+
+  // Reset active liveness session on backend
+  async function resetLiveness() {
+    try {
+      const res = await fetch('/api/reset-liveness', { method: 'POST' });
+      const data = await res.json();
+      
+      // Reset UI variables
+      matchedSigner = "Noma'lum";
+      biometricSimilarity = 0.0;
+      livenessScore = 0.0;
+      updateAuthDetails();
+      
+      showToast("Biometrik skaner qayta ishga tushirildi", 'info');
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // File drag & drop and upload handling
+  const dropzone = document.getElementById('doc-dropzone');
+  
+  // Drag over effects
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dragover');
+  });
+  
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    
+    if (e.dataTransfer.files.length > 0) {
+      handleDocUpload({ files: e.dataTransfer.files });
+    }
+  });
+
+  // Handle uploaded document file
+  async function handleDocUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    currentFile = file;
+    document.getElementById('meta-filename').innerText = file.name;
+    document.getElementById('meta-filesize').innerText = `${file.size} bayt`;
+    document.getElementById('file-details').style.display = 'flex';
+    
+    // Calculate SHA-256 in client JS for gorgeous presentation feedback
+    document.getElementById('meta-filehash').innerText = "SHA-256 xesh hisoblanmoqda...";
+    
+    try {
+      const buffer = await file.arrayBuffer();
+      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      currentFileHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      
+      document.getElementById('meta-filehash').innerText = currentFileHash;
+      showToast("Hujjat SHA-256 xesh qiymati hisoblandi", 'success');
+      updateAuthDetails();
+    } catch (e) {
+      console.error(e);
+      document.getElementById('meta-filehash').innerText = "Xatolik ro'y berdi";
+    }
+  }
+
+  // Update display values of Biometric Match card
+  function updateAuthDetails() {
+    const idEl = document.getElementById('auth-identity');
+    const simEl = document.getElementById('auth-sim-pct');
+    const liveEl = document.getElementById('auth-live-pct');
+    const signBtn = document.getElementById('btn-sign-eri');
+    
+    idEl.innerText = matchedSigner;
+    idEl.className = 'val ' + (matchedSigner !== 'Noma\'lum' ? 'green' : '');
+    
+    // Similarity indicator
+    simEl.innerText = `${biometricSimilarity.toFixed(1)}%`;
+    simEl.className = 'percentage-pill ' + (biometricSimilarity >= 70.0 ? 'green' : biometricSimilarity > 0 ? 'red' : 'cyan');
+    
+    // Liveness indicator
+    liveEl.innerText = `${livenessScore.toFixed(1)}%`;
+    liveEl.className = 'percentage-pill ' + (livenessScore >= 100.0 ? 'green' : livenessScore > 0 ? 'cyan' : 'cyan');
+    
+    // Match card status box styling
+    const detailsBox = document.getElementById('auth-details');
+    if (matchedSigner !== 'Noma\'lum' && livenessScore >= 100.0) {
+      detailsBox.className = 'auth-match-details success';
+    } else {
+      detailsBox.className = 'auth-match-details';
+    }
+    
+    // Enable sign button only if: Document is uploaded AND User matches database AND Liveness task is 100% complete
+    const eligible = currentFile && currentFileHash && matchedSigner !== "Noma'lum" && livenessScore >= 100.0;
+    signBtn.disabled = !eligible;
+  }
+
+  // Execute cryptographic signature generation
+  async function executeSignDocument() {
+    if (!currentFile || !currentFileHash || matchedSigner === "Noma'lum" || livenessScore < 100.0) {
+      return;
+    }
+    
+    showToast("Imzo yaratilmoqda...", 'info');
+    
+    // Send file data to backend for double check and formal RSA-PSS sign
+    const formData = new FormData();
+    formData.append("file", currentFile);
+    formData.append("signer_name", matchedSigner);
+    formData.append("sim_pct", biometricSimilarity);
+    formData.append("liv_pct", livenessScore);
+    
+    try {
+      const res = await fetch('/api/sign-document', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      
+      if (data.status === 'success') {
+        generatedCertData = data.certificate;
+        showToast("Hujjat muvaffaqiyatli ERI imzolandi!", 'success');
+        displayCertificate(data.certificate);
+      } else {
+        showToast(data.message || "Imzolashda xatolik ro'y berdi", 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("Server bilan aloqa uzildi", 'error');
+    }
+  }
+
+  // Display the generated visual certificate
+  function displayCertificate(cert) {
+    document.getElementById('cert-signer-name').innerText = cert.imzolagan.ism;
+    document.getElementById('cert-timestamp').innerText = new Date(cert.vaqt.imzolangan).toLocaleString('uz-UZ');
+    document.getElementById('cert-sim-pct').innerText = cert.imzolagan.oxshashlik_foizi;
+    document.getElementById('cert-live-pct').innerText = cert.imzolagan.hayotiylik_foizi;
+    document.getElementById('cert-doc-hash').innerText = cert.hujjat.xesh;
+    
+    document.getElementById('cert-json-block').innerText = JSON.stringify(cert, null, 2);
+    
+    document.getElementById('certificate-result').style.display = 'block';
+    
+    // Scroll down smoothly to show certificate
+    document.getElementById('certificate-result').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // Download ERI JSON file
+  function downloadEriJson() {
+    if (!generatedCertData) return;
+    
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(generatedCertData, null, 2));
+    const dlAnchorElem = document.createElement('a');
+    dlAnchorElem.setAttribute("href",     dataStr     );
+    dlAnchorElem.setAttribute("download", `${currentFile.name}.eri.json`);
+    dlAnchorElem.click();
+  }
+
+  // ==========================================
+  // TAB 2: VERIFICATION PORTAL HANDLERS
+  // ==========================================
+
+  // Drag-and-drop or select original document to verify
+  const vDocDrop = document.getElementById('verify-doc-dropzone');
+  
+  vDocDrop.addEventListener('dragover', (e) => { e.preventDefault(); vDocDrop.classList.add('dragover'); });
+  vDocDrop.addEventListener('dragleave', () => { vDocDrop.classList.remove('dragover'); });
+  vDocDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    vDocDrop.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) handleVerifyDoc({ files: e.dataTransfer.files });
+  });
+
+  async function handleVerifyDoc(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    verifyDocFile = file;
+    document.getElementById('verify-doc-label').innerText = file.name;
+    
+    // Calculate SHA-256 hash in JS
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    verifyDocHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    
+    validateVerifyInputs();
+  }
+
+  // Drag-and-drop or select ERI .eri.json certificate file to verify
+  const vSigDrop = document.getElementById('verify-sig-dropzone');
+  
+  vSigDrop.addEventListener('dragover', (e) => { e.preventDefault(); vSigDrop.classList.add('dragover'); });
+  vSigDrop.addEventListener('dragleave', () => { vSigDrop.classList.remove('dragover'); });
+  vSigDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    vSigDrop.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) handleVerifySig({ files: e.dataTransfer.files });
+  });
+
+  function handleVerifySig(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    verifySigFile = file;
+    document.getElementById('verify-sig-label').innerText = file.name;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        verifySigData = JSON.parse(e.target.result);
+        validateVerifyInputs();
+      } catch (err) {
+        showToast("Sertifikat JSON fayl emas!", 'error');
+        document.getElementById('verify-sig-label').innerText = "Xato sertifikat";
+        verifySigFile = null;
+        verifySigData = null;
+        validateVerifyInputs();
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function validateVerifyInputs() {
+    const btn = document.getElementById('btn-verify-eri');
+    const eligible = verifyDocFile && verifySigFile && verifySigData;
+    btn.disabled = !eligible;
+  }
+
+  // Execute verification
+  async function executeVerifySignature() {
+    if (!verifyDocFile || !verifySigFile || !verifySigData) return;
+    
+    showToast("Imzo haqiqiyligi tekshirilmoqda...", 'info');
+    
+    const formData = new FormData();
+    formData.append("doc_file", verifyDocFile);
+    formData.append("sig_file", verifySigFile);
+    
+    try {
+      const res = await fetch('/api/verify-signature', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      
+      const panel = document.getElementById('verification-result-panel');
+      const preState = document.getElementById('verify-pre-state');
+      const resState = document.getElementById('verify-result-state');
+      
+      panel.style.opacity = '1';
+      preState.style.display = 'none';
+      resState.style.display = 'block';
+      
+      const card = document.getElementById('verify-result-card');
+      const title = document.getElementById('verify-result-title');
+      const subtitle = document.getElementById('verify-result-subtitle');
+      const statusText = document.getElementById('verify-cert-status');
+      const hashMatchText = document.getElementById('verify-hash-match');
+      
+      document.getElementById('verify-signer-name').innerText = verifySigData.imzolagan.ism;
+      document.getElementById('verify-sim-pct').innerText = verifySigData.imzolagan.oxshashlik_foizi;
+      
+      if (data.status === 'success' && data.verified) {
+        // Authentic
+        card.className = 'visual-cert-card';
+        document.getElementById('verify-result-shield').className = 'cert-success-shield';
+        document.getElementById('verify-result-shield').innerHTML = '<i data-lucide="shield-check"></i>';
+        
+        title.innerText = "Imzo Haqiqiy";
+        subtitle.innerText = "Hujjat butunligi tasdiqlandi";
+        statusText.innerText = "HAQIQIY & TASDIQLANGAN";
+        statusText.style.color = "var(--accent-green)";
+        
+        hashMatchText.innerText = "Xesh mosligi: 100% OK (O'zgartirilmagan)";
+        hashMatchText.style.color = "var(--accent-green)";
+        
+        showToast("Raqamli imzo haqiqiy, hujjat o'zgartirilmagan!", 'success');
+      } else {
+        // Corrupted or modified
+        card.className = 'visual-cert-card invalid-cert';
+        document.getElementById('verify-result-shield').className = 'cert-success-shield';
+        document.getElementById('verify-result-shield').innerHTML = '<i data-lucide="shield-alert" style="color:var(--accent-red);"></i>';
+        
+        title.innerText = "Imzo Buzilgan";
+        title.style.color = "var(--accent-red)";
+        subtitle.innerText = "Xavf: Hujjat yoki Imzo o'zgartirilgan!";
+        statusText.innerText = "SOXTA yoki O'ZGARTIRILGAN";
+        statusText.style.color = "var(--accent-red)";
+        
+        if (data.reason && data.reason.includes('xesh')) {
+          hashMatchText.innerText = "SHA-256 xesh mos kelmadi! Hujjat matni o'zgartirilgan.";
+        } else {
+          hashMatchText.innerText = "Kriptografik RSA tekshiruvi xato: Imzo kaliti mos emas.";
+        }
+        hashMatchText.style.color = "var(--accent-red)";
+        
+        showToast("XAVF! Raqamli imzo noto'g'ri yoki hujjat o'zgartirilgan!", 'error');
+      }
+      lucide.createIcons();
+    } catch (e) {
+      console.error(e);
+      showToast("Server bilan ulanib bo'lmadi", 'error');
+    }
+  }
+
+  // ==========================================
+  // TAB 3: USER REGISTRATION HANDLERS
+  // ==========================================
+
+  // Check if name has only English letters (valid for directory storage names)
+  function validateRegName(input) {
+    const val = input.value;
+    input.value = val.replace(/[^a-zA-Z]/g, ''); // keep only English letters
+    checkRegEligibility();
+  }
+
+  function checkRegEligibility() {
+    const name = document.getElementById('reg-name').value.trim();
+    const btn = document.getElementById('btn-save-user');
+    btn.disabled = !(name.length >= 2 && regImageBase64);
+  }
+
+  // Drag or select profile photo for new user
+  function handleRegImageUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      regImageBase64 = e.target.result;
+      
+      const previewImg = document.getElementById('reg-preview-img');
+      const placeholder = document.getElementById('reg-preview-placeholder');
+      
+      previewImg.src = regImageBase64;
+      previewImg.style.display = 'block';
+      placeholder.style.display = 'none';
+      
+      checkRegEligibility();
+      showToast("Rasm tanlandi, biometrik embedding tayyorlanmoqda...", 'info');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Capture face snapshot from live webcam feed
+  async function captureRegistrationSnapshot() {
+    const regVideo = document.getElementById('reg-webcam-feed');
+    const previewImg = document.getElementById('reg-preview-img');
+    const placeholder = document.getElementById('reg-preview-placeholder');
+    const captureBtn = document.getElementById('btn-reg-capture');
+
+    if (!isCapturingSnapshot) {
+      // ── SURATGA OLISH REJIMI ──────────────────
+      if (!videoStream) {
+        showToast("Kamerani ishga tushirishga urinilmoqda...", 'info');
+        await startWebcam();
+        if (!videoStream) {
+          showToast("Web-kamera faol emas!", 'error');
+          return;
+        }
+      }
+      
+      const captureCanvas = document.createElement('canvas');
+      captureCanvas.width = 640;
+      captureCanvas.height = 480;
+      const captureCtx = captureCanvas.getContext('2d');
+      
+      // Mirror horizontal frame
+      captureCtx.translate(captureCanvas.width, 0);
+      captureCtx.scale(-1, 1);
+      captureCtx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+      
+      regImageBase64 = captureCanvas.toDataURL('image/jpeg', 0.95);
+      
+      previewImg.src = regImageBase64;
+      previewImg.style.display = 'block';
+      if (regVideo) regVideo.style.display = 'none';
+      placeholder.style.display = 'none';
+      
+      isCapturingSnapshot = true;
+      captureBtn.innerHTML = '<i data-lucide="refresh-cw"></i> Qayta Rasmga Olish';
+      lucide.createIcons();
+      
+      checkRegEligibility();
+      showToast("Kameradan rasm muvaffaqiyatli olindi!", 'success');
+    } else {
+      // ── QAYTA RASMGA OLISH (LIVE FEEDGA QAYTISH) ──────────────────
+      regImageBase64 = null;
+      previewImg.style.display = 'none';
+      if (regVideo) {
+        regVideo.style.display = 'block';
+        regVideo.play();
+      }
+      placeholder.style.display = 'none';
+      
+      isCapturingSnapshot = false;
+      captureBtn.innerHTML = '<i data-lucide="camera"></i> Kameradan Rasmga Olish';
+      lucide.createIcons();
+      
+      checkRegEligibility();
+    }
+  }
+
+  // Save new user face database
+  async function saveNewUserToDb() {
+    const name = document.getElementById('reg-name').value.trim();
+    if (!name || !regImageBase64) return;
+    
+    showToast(`${name} bazaga yozilmoqda. MTCNN + FaceNet ishga tushirildi...`, 'info');
+    document.getElementById('btn-save-user').disabled = true;
+    
+    try {
+      const res = await fetch('/api/register-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, image: regImageBase64 })
+      });
+      const data = await res.json();
+      
+      if (data.status === 'success') {
+        showToast(`Muvaffaqiyatli! ${name} uchun RSA kalitlar jufti va biometrik embedding yaratildi.`, 'success');
+        
+        // Reset registration fields
+        document.getElementById('reg-name').value = '';
+        document.getElementById('reg-preview-img').style.display = 'none';
+        isCapturingSnapshot = false;
+        
+        // Restore live video feed
+        const regVideo = document.getElementById('reg-webcam-feed');
+        if (regVideo && videoStream) {
+          regVideo.style.display = 'block';
+          document.getElementById('reg-preview-placeholder').style.display = 'none';
+        } else {
+          document.getElementById('reg-preview-placeholder').style.display = 'block';
+        }
+        
+        // Reset button
+        const captureBtn = document.getElementById('btn-reg-capture');
+        captureBtn.innerHTML = '<i data-lucide="camera"></i> Kameradan Rasmga Olish';
+        lucide.createIcons();
+        
+        regImageBase64 = null;
+        
+        // Refresh database gallery list
+        fetchUsersDatabase();
+      } else {
+        showToast(data.message || "Qo'shishda xatolik ro'y berdi", 'error');
+        document.getElementById('btn-save-user').disabled = false;
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("Server bilan aloqa uzildi", 'error');
+      document.getElementById('btn-save-user').disabled = false;
+    }
+  }
+
+  // Delete User Confirmation & Request
+  async function deleteUserConfirm(name) {
+    if (confirm(`${name} ismli foydalanuvchini bazadan o'chirmoqchimisiz? Undan keyingi biometrik imzo va tanish ishlari bekor qilinadi.`)) {
+      showToast(`${name} o'chirilmoqda...`, 'info');
+      try {
+        const res = await fetch('/api/delete-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          showToast(`${name} muvaffaqiyatli o'chirildi!`, 'success');
+          fetchUsersDatabase(); // refresh grid list
+        } else {
+          showToast(data.message || "O'chirishda xato yuz berdi", 'error');
+        }
+      } catch(e) {
+        console.error(e);
+        showToast("Server bilan ulanishda xato", 'error');
+      }
+    }
+  }
+</script>
+</body>
+</html>

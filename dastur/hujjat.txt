@@ -1,0 +1,4 @@
+Bu hujjat biometrik ERI tizimi bilan imzolanadi.
+==================================================
+Yaratilgan: 2026-05-19T15:27:14.862262
+Tizim: FaceNet InceptionResnetV1 + RSA-PSS + SHA-256

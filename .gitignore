@@ -1,0 +1,50 @@
+# ═══════════════════════════════════════════════════════════
+#  PYTHON VIRTUAL ENVIRONMENT & DEPENDENCIES
+# ═══════════════════════════════════════════════════════════
+dastur/env/
+env/
+venv/
+ENV/
+.env
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ═══════════════════════════════════════════════════════════
+#  PYTHON COMPLIATION & CACHING
+# ═══════════════════════════════════════════════════════════
+**/__pycache__/
+*.pyc
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+
+# ═══════════════════════════════════════════════════════════
+#  KRIPTOGRAFIK SHAXSIY KALITLAR VA TEST SERTIFIKATLARI (XAVFSIZLIK)
+# ═══════════════════════════════════════════════════════════
+# Tizim yaratgan RSA shaxsiy kalitlarni gitga qo'shmaslik kerak!
+dastur/keys/private_key.pem
+dastur/keys/public_key.pem
+keys/
+
+# Test jarayonida imzolangan .eri.json va shaxsiy test fayllari
+*.eri.json
+dastur/*.eri.json
+
+# ═══════════════════════════════════════════════════════════
+#  IDE VA OPERATSION TIZIM VIRTUAL FAYLLARI
+# ═══════════════════════════════════════════════════════════
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+Thumbs.db
+ehthumbs.db
+Desktop.ini
